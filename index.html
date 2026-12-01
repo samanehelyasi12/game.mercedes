@@ -42,7 +42,7 @@
 <body>
 <div id="scene"></div>
 <div id="name">مرسدس</div>
-<div id="hint">به کف اتاق بزن تا مرسدس بره</div>
+<div id="hint">کف اتاق بزن = راه رفتن • چپ/راست بکش = چرخش اتاق</div>
 <div id="bubble"></div>
 <div id="actions">
   <button data-act="sit">نشستن</button>
@@ -87,8 +87,26 @@
   scene.fog = new THREE.Fog(0xe4f3ff, 16, 34);
 
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 5.4, 8.4);
-  camera.lookAt(0, 1.1, 0);
+  // The camera slides left/right in front of the open side of the room, so a
+  // finger swipe reveals the side walls without ever looking through a wall.
+  // On tall phone screens it pulls back and widens to fit the whole back wall.
+  const lookAt = new THREE.Vector3(0, 1.15, -0.4);
+  let viewX = 0, baseZ = 8.4, baseY = 5.4;
+  const VIEW_LIMIT = 6;
+  function updateCameraFit() {
+    const aspect = window.innerWidth / window.innerHeight;
+    const portrait = Math.max(0, 1.2 - aspect);
+    camera.aspect = aspect;
+    camera.fov = 50 + Math.min(30, portrait * 45);
+    baseZ = 8.4 + portrait * 5;
+    baseY = 5.4 + portrait * 2;
+    scene.fog.near = 16 + portrait * 4;
+    scene.fog.far = 34 + portrait * 20;
+    camera.updateProjectionMatrix();
+    camera.position.set(viewX, baseY, baseZ + Math.abs(viewX) * 0.12);
+    camera.lookAt(lookAt);
+  }
+  updateCameraFit();
 
   // ---------- Lights ----------
   const hemi = new THREE.HemisphereLight(0xfff4e2, 0xd9c3a6, 0.75);
@@ -1131,16 +1149,33 @@
     }
   }
 
-  let pointerDown = null;
+  // A short tap walks Mercedes; dragging left/right pans the room instead.
+  let pointerDown = null, dragging = false;
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+    pointerDown = { x: e.clientX, y: e.clientY };
+    dragging = false;
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!pointerDown) return;
+    const dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y;
+    if (!dragging) {
+      if (Math.hypot(dx, dy) < 10) return;
+      dragging = true;
+      hint.style.opacity = 0;
+    }
+    viewX = Math.max(-VIEW_LIMIT, Math.min(VIEW_LIMIT, viewX - dx * 0.02));
+    pointerDown.x = e.clientX;
+    pointerDown.y = e.clientY;
   });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!pointerDown) return;
-    const dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y;
-    if (Math.hypot(dx, dy) < 12) onTap(e.clientX, e.clientY);
+    if (!dragging && Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y) < 12) {
+      onTap(e.clientX, e.clientY);
+    }
     pointerDown = null;
+    dragging = false;
   });
+  renderer.domElement.addEventListener('pointercancel', () => { pointerDown = null; dragging = false; });
 
   // Action buttons
   document.querySelectorAll('#actions button').forEach(btn => {
@@ -1219,7 +1254,6 @@
   // ---------- Loop ----------
   const clock = new THREE.Clock();
   const walkDir = new THREE.Vector3();
-  const camTarget = new THREE.Vector3();
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -1329,10 +1363,13 @@
     // Lovebird flies and perches
     updateBird(dt, t);
 
-    // Camera follow softly
-    camTarget.set(character.position.x * 0.4, 1, character.position.z * 0.4);
-    camera.position.x += (camTarget.x * 0.5 - camera.position.x) * 0.05;
-    camera.lookAt(camTarget);
+    // Smoothly follow the dragged view; the look target stays on the back wall
+    // so the whole room remains framed while panning.
+    const ease = Math.min(1, dt * 6);
+    camera.position.x += (viewX - camera.position.x) * ease;
+    camera.position.y += (baseY - camera.position.y) * ease;
+    camera.position.z += (baseZ + Math.abs(viewX) * 0.12 - camera.position.z) * ease;
+    camera.lookAt(lookAt);
 
     renderer.render(scene, camera);
   }
@@ -1342,8 +1379,7 @@
 
   // ---------- Resize ----------
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    updateCameraFit();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 })();
