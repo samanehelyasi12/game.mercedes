@@ -125,6 +125,96 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5);
     return t;
   }
+
+  // Hand-painted pattern for the small rug in the middle of the room
+  function makeRugTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 336;
+    const x = c.getContext('2d');
+    const W = c.width, H = c.height;
+
+    // Woven cream base with a soft pink wash
+    x.fillStyle = '#eef0f2'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2400; i++) {
+      x.fillStyle = i % 3 ? 'rgba(255,255,255,0.20)' : 'rgba(150,156,166,0.16)';
+      x.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 3, 1);
+    }
+
+    const diamond = (cx, cy, rx, ry, fill) => {
+      x.fillStyle = fill;
+      x.beginPath();
+      x.moveTo(cx, cy - ry); x.lineTo(cx + rx, cy);
+      x.lineTo(cx, cy + ry); x.lineTo(cx - rx, cy);
+      x.closePath(); x.fill();
+    };
+    const border = (inset, width, color) => {
+      x.strokeStyle = color; x.lineWidth = width;
+      x.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
+    };
+
+    // Nested border bands
+    border(8, 10, '#7d838b');
+    border(22, 3, '#4f555c');
+    border(30, 12, '#c3c7cc');
+    border(42, 3, '#4f555c');
+
+    // Little diamonds marching around the pink band
+    for (let i = 46; i < W - 30; i += 30) {
+      diamond(i, 30, 6, 6, '#666c73');
+      diamond(i + 15, 30, 3, 4, '#f6f7f8');
+      diamond(i, H - 30, 6, 6, '#666c73');
+      diamond(i + 15, H - 30, 3, 4, '#f6f7f8');
+    }
+    for (let j = 46; j < H - 30; j += 30) {
+      diamond(30, j, 6, 6, '#666c73');
+      diamond(30, j + 15, 3, 4, '#f6f7f8');
+      diamond(W - 30, j, 6, 6, '#666c73');
+      diamond(W - 30, j + 15, 3, 4, '#f6f7f8');
+    }
+
+    // Flower rosettes in the corners
+    [[74, 74], [W - 74, 74], [74, H - 74], [W - 74, H - 74]].forEach(([cx, cy]) => {
+      x.fillStyle = '#c3c7cc'; x.beginPath(); x.arc(cx, cy, 22, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#666c73';
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        x.beginPath(); x.ellipse(cx + Math.cos(a) * 15, cy + Math.sin(a) * 15, 6, 6, 0, 0, Math.PI * 2); x.fill();
+      }
+      x.fillStyle = '#f6f7f8'; x.beginPath(); x.arc(cx, cy, 7, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#7d838b'; x.beginPath(); x.arc(cx, cy, 3.5, 0, Math.PI * 2); x.fill();
+    });
+
+    // Central medallion, built from nested diamonds
+    const cx = W / 2, cy = H / 2;
+    diamond(cx, cy, 118, 92, '#666c73');
+    diamond(cx, cy, 102, 79, '#f6f7f8');
+    diamond(cx, cy, 86, 66, '#a9aeb5');
+    diamond(cx, cy, 68, 52, '#4f555c');
+    diamond(cx, cy, 50, 38, '#c3c7cc');
+    diamond(cx, cy, 28, 22, '#f6f7f8');
+    diamond(cx, cy, 10, 8, '#666c73');
+
+    // Sparkles around the medallion and small runner motifs
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2 + Math.PI / 4;
+      const px = cx + Math.cos(a) * 128, py = cy + Math.sin(a) * 100;
+      diamond(px, py, 10, 8, '#a9aeb5');
+      diamond(px, py, 4, 3, '#f6f7f8');
+    }
+    for (let k = 0; k < 3; k++) {
+      const px = cx - 78 + k * 78;
+      diamond(px, 78, 9, 7, '#a9aeb5');
+      diamond(px, H - 78, 9, 7, '#a9aeb5');
+    }
+
+    // Fine inner fringe line
+    x.strokeStyle = 'rgba(90,96,104,0.35)'; x.lineWidth = 2;
+    x.strokeRect(4, 4, W - 8, H - 8);
+
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 8;
+    return t;
+  }
   const M = {
     floor: new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness: 0.85, metalness: 0 }),
     wall: mat(0xeaf5ff),
@@ -132,7 +222,10 @@
     wood: mat(0xd6a375),
     woodDark: mat(0x9c6b45),
     bed: mat(0xffffff),
-    blanket: mat(0x9aa0a8),
+    blanket: mat(0x9ec3e6),
+    throw: mat(0xf3a6c0),
+    throwLight: mat(0xfbd6e3),
+    chair: mat(0xf2a2bd),
     pillow: mat(0xffffff),
     rug: mat(0xffe4ee),
     rugTrim: mat(0xffb6d1),
@@ -175,59 +268,193 @@
   box(ROOM, 0.25, 0.1, M.wallTrim, 0, 0.12, -ROOM / 2 + 0.12); // skirting back
   box(0.1, 0.25, ROOM, M.wallTrim, -ROOM / 2 + 0.12, 0.12, 0); // skirting left
   box(0.1, 0.25, ROOM, M.wallTrim, ROOM / 2 - 0.12, 0.12, 0);  // skirting right
-  box(3.8, 0.05, 2.6, M.rugTrim, 0.5, 0.015, 1.6);       // rug border
-  const rug = box(3.6, 0.04, 2.4, M.rug, 0.5, 0.035, 1.6);
-  rug.receiveShadow = true;
+  // Patterned rug in the middle of the room
+  const rugTopMat = new THREE.MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.95, metalness: 0 });
+  const rugEdgeMat = mat(0x777d84, { roughness: 0.95 });
+  const rug = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 0.05, 2.2),
+    [rugEdgeMat, rugEdgeMat, rugTopMat, rugEdgeMat, rugEdgeMat, rugEdgeMat]
+  );
+  rug.position.set(0.5, 0.03, 1.6);
+  rug.castShadow = true; rug.receiveShadow = true;
+  scene.add(rug);
+  // Cream fringe along the two short ends
+  for (let end = -1; end <= 1; end += 2) {
+    for (let i = 0; i < 18; i++) {
+      const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.14), M.pillow);
+      tassel.position.set(0.5 - 1.62 + (i + 0.5) * (3.24 / 18), 0.026, 1.6 + end * 1.17);
+      tassel.receiveShadow = true;
+      scene.add(tassel);
+    }
+  }
 
   // Aquarium in place of the window (back wall)
   const aquarium = new THREE.Group();
   aquarium.position.set(-1.5, 0, -4.45);
   scene.add(aquarium);
 
-  // Wooden cabinet stand
+  // Wooden cabinet stand with two doors and knobs
   const aqStand = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.85, 0.95), M.wood);
   aqStand.position.y = 0.425; aqStand.castShadow = true; aqStand.receiveShadow = true; aquarium.add(aqStand);
   const aqStandTop = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.0), M.woodDark);
   aqStandTop.position.y = 0.88; aqStand.castShadow = true; aquarium.add(aqStandTop);
+  [-0.62, 0.62].forEach((x) => {
+    const aqDoorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.58, 0.03), M.woodDark);
+    aqDoorPanel.position.set(x, 0.43, 0.49); aquarium.add(aqDoorPanel);
+    const aqKnob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), M.star);
+    aqKnob.position.set(x + (x < 0 ? 0.38 : -0.38), 0.43, 0.52); aquarium.add(aqKnob);
+  });
 
-  const aqGlassMat = new THREE.MeshStandardMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1 });
-  const aqFrameMat = mat(0x2f3a4a);
-  const aqWaterMat = new THREE.MeshStandardMaterial({ color: 0x3fa9e0, transparent: true, opacity: 0.45, roughness: 0.25, emissive: 0x1e5f8f, emissiveIntensity: 0.35 });
+  const aqFrameMat = mat(0x2f3a4a, { roughness: 0.4, metalness: 0.3 });
+  const aqGlassMat = new THREE.MeshStandardMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0.12 });
+  const aqWaterMat = new THREE.MeshStandardMaterial({ color: 0x49bde8, transparent: true, opacity: 0.34, roughness: 0.2, emissive: 0x1d78a8, emissiveIntensity: 0.4 });
 
   const TANK_W = 2.3, TANK_H = 1.15, TANK_D = 0.85;
   const TANK_Y = 0.92 + TANK_H / 2;
+  const TANK_BOTTOM = TANK_Y - TANK_H / 2;
+  const TANK_TOP = TANK_Y + TANK_H / 2;
+
+  // Bright blue backdrop so the tank reads as water instead of a dark box
+  const aqBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(TANK_W - 0.1, TANK_H - 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x9fdaf5, emissive: 0x4fa8d8, emissiveIntensity: 0.5, roughness: 1 })
+  );
+  aqBack.position.set(0, TANK_Y, -TANK_D / 2 + 0.06);
+  aquarium.add(aqBack);
+
   const aqGlass = new THREE.Mesh(new THREE.BoxGeometry(TANK_W, TANK_H, TANK_D), aqGlassMat);
   aqGlass.position.y = TANK_Y; aquarium.add(aqGlass);
   const aqWater = new THREE.Mesh(new THREE.BoxGeometry(TANK_W - 0.12, TANK_H - 0.28, TANK_D - 0.12), aqWaterMat);
   aqWater.position.y = TANK_Y - 0.06; aquarium.add(aqWater);
 
-  // Dark top and bottom frame bars
-  [[TANK_Y + TANK_H / 2], [TANK_Y - TANK_H / 2]].forEach(([y]) => {
+  // Dark frame: top/bottom bars and four corner posts
+  [TANK_TOP, TANK_BOTTOM].forEach((y) => {
     const bar = new THREE.Mesh(new THREE.BoxGeometry(TANK_W + 0.06, 0.07, TANK_D + 0.06), aqFrameMat);
     bar.position.y = y; aquarium.add(bar);
   });
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, TANK_H, 0.06), aqFrameMat);
+    post.position.set(sx * TANK_W / 2, TANK_Y, sz * TANK_D / 2);
+    aquarium.add(post);
+  });
+  // Hood with a warm light strip and a soft in-tank light
+  const aqHood = new THREE.Mesh(new THREE.BoxGeometry(TANK_W + 0.14, 0.14, TANK_D + 0.14), aqFrameMat);
+  aqHood.position.y = TANK_TOP + 0.1; aqHood.castShadow = true; aquarium.add(aqHood);
+  const aqLightStrip = new THREE.Mesh(new THREE.BoxGeometry(TANK_W - 0.5, 0.03, 0.26), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }));
+  aqLightStrip.position.set(0, TANK_TOP - 0.16, 0.12);
+  aquarium.add(aqLightStrip);
+  const aqLight = new THREE.PointLight(0xc9ecff, 0.6, 2.6, 2);
+  aqLight.position.set(0, TANK_Y + 0.2, 0.1);
+  aquarium.add(aqLight);
 
-  // Gravel, plants and a decorative rock
-  const aqGravel = new THREE.Mesh(new THREE.BoxGeometry(TANK_W - 0.14, 0.14, TANK_D - 0.14), mat(0xc9a06a));
-  aqGravel.position.y = TANK_Y - TANK_H / 2 + 0.09; aquarium.add(aqGravel);
-  for (let i = 0; i < 4; i++) {
-    const weed = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5 + Math.random() * 0.3, 8), M.leaf);
-    weed.position.set(-0.7 + i * 0.45, TANK_Y - TANK_H / 2 + 0.42, -0.1 + (i % 2) * 0.2);
-    aquarium.add(weed);
+  // Water surface
+  const aqSurface = new THREE.Mesh(
+    new THREE.PlaneGeometry(TANK_W - 0.14, TANK_D - 0.14),
+    new THREE.MeshStandardMaterial({ color: 0xcdf1ff, transparent: true, opacity: 0.3, roughness: 0.1, emissive: 0x7fd4f5, emissiveIntensity: 0.3 })
+  );
+  aqSurface.rotation.x = -Math.PI / 2;
+  aqSurface.position.y = TANK_Y - 0.06 + (TANK_H - 0.28) / 2;
+  aquarium.add(aqSurface);
+
+  // Sandy floor with soft dunes
+  const aqGravel = new THREE.Mesh(new THREE.BoxGeometry(TANK_W - 0.14, 0.14, TANK_D - 0.14), mat(0xd8bd8c));
+  aqGravel.position.y = TANK_BOTTOM + 0.07; aquarium.add(aqGravel);
+  const duneColors = [0xe6cfa4, 0xcdb283, 0xf0dcb6];
+  for (let i = 0; i < 5; i++) {
+    const dune = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), mat(duneColors[i % 3]));
+    dune.scale.set(1, 0.22, 0.7);
+    dune.position.set(-0.85 + i * 0.42, TANK_BOTTOM + 0.13, -0.06 + (i % 2) * 0.16);
+    aquarium.add(dune);
   }
-  const aqRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), mat(0x8b8f96));
-  aqRock.position.set(0.7, TANK_Y - TANK_H / 2 + 0.22, 0.1); aquarium.add(aqRock);
+
+  // Plants that sway gently in the current
+  const aqPlants = [];
+  const plantColors = [0x3fae62, 0x2f8f52, 0x6fcf7f, 0xe26b8a];
+  [
+    [-0.92, -0.16, 0.85, 0], [-0.7, 0.1, 0.6, 1], [-0.45, -0.12, 0.95, 2],
+    [0.4, -0.18, 0.7, 0], [0.62, 0.1, 0.55, 2], [0.9, -0.06, 0.82, 1]
+  ].forEach(([x, z, h, ci]) => {
+    const plant = new THREE.Group();
+    plant.position.set(x, TANK_BOTTOM + 0.12, z);
+    for (let k = 0; k < 3; k++) {
+      const bladeH = h * (0.75 + k * 0.12);
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.045, bladeH, 7), mat(plantColors[ci]));
+      blade.position.set((k - 1) * 0.05, bladeH / 2, (k % 2 ? 0.05 : -0.03));
+      blade.rotation.z = (k - 1) * 0.16;
+      plant.add(blade);
+    }
+    aquarium.add(plant);
+    aqPlants.push(plant);
+  });
+
+  // Coral, driftwood, rocks and shells
+  const coralMat = mat(0xff8f9e, { roughness: 0.85 });
+  const coral = new THREE.Group();
+  coral.position.set(-0.15, TANK_BOTTOM + 0.14, 0.12);
+  [[0, 0.3, 0, 0], [0.1, 0.22, 0.05, 0.45], [-0.1, 0.24, -0.04, -0.45]].forEach(([x, h, z, tilt]) => {
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, h, 7), coralMat);
+    branch.position.set(x, h / 2, z); branch.rotation.z = tilt; coral.add(branch);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), coralMat);
+    tip.position.set(x - Math.sin(tilt) * h, h, z); coral.add(tip);
+  });
+  aquarium.add(coral);
+
+  const driftwood = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 1.15, 9), mat(0x7a5236));
+  driftwood.rotation.z = Math.PI / 2 - 0.16;
+  driftwood.rotation.y = 0.3;
+  driftwood.position.set(0.05, TANK_BOTTOM + 0.22, -0.2);
+  aquarium.add(driftwood);
+  const driftBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.45, 7), mat(0x6a462d));
+  driftBranch.position.set(-0.25, TANK_BOTTOM + 0.36, -0.19);
+  driftBranch.rotation.z = 0.9; aquarium.add(driftBranch);
+
+  [[0.72, 0.19, 0.12, 0x8b8f96], [0.86, 0.13, -0.05, 0x9aa0a8], [-0.6, 0.15, 0.18, 0x767c86]].forEach(([x, r, z, color], i) => {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat(color));
+    rock.position.set(x, TANK_BOTTOM + r * 0.55, z);
+    rock.rotation.set(i, i * 2, i);
+    aquarium.add(rock);
+  });
+  [[-0.3, 0.18, 0xffe0d0], [0.3, 0.08, 0xf7c9d8]].forEach(([x, z, color]) => {
+    const shell = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.08, 7), mat(color));
+    shell.position.set(x, TANK_BOTTOM + 0.16, z);
+    aquarium.add(shell);
+  });
+
+  // Bubbles rising from the corner
+  const aqBubbles = [];
+  const bubbleMat = new THREE.MeshStandardMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.1, emissive: 0xbfe9ff, emissiveIntensity: 0.35 });
+  for (let i = 0; i < 9; i++) {
+    const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.012 + Math.random() * 0.018, 8, 6), bubbleMat);
+    const bx = 0.95 + Math.random() * 0.05 - 0.025;
+    bubble.position.set(bx, TANK_BOTTOM + 0.2 + Math.random() * 0.6, -0.08 + Math.random() * 0.16);
+    bubble.userData = { baseX: bx, speed: 0.14 + Math.random() * 0.14, phase: Math.random() * Math.PI * 2, sway: 0.012 + Math.random() * 0.012 };
+    aquarium.add(bubble);
+    aqBubbles.push(bubble);
+  }
 
   // Swimming fish
   const aqFish = [];
-  const fishColors = [0xff9a3c, 0xffd23f, 0x6fd0ff];
-  for (let i = 0; i < 3; i++) {
+  const fishColors = [0xff8a3c, 0xffce3f, 0x58c8f0, 0xff7fa8];
+  for (let i = 0; i < fishColors.length; i++) {
     const fish = new THREE.Group();
-    const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(fishColors[i], { emissive: fishColors[i], emissiveIntensity: 0.2 }));
+    const fishMat = mat(fishColors[i], { emissive: fishColors[i], emissiveIntensity: 0.25, roughness: 0.45 });
+    const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), fishMat);
     fishBody.scale.set(1.5, 0.85, 0.7); fish.add(fishBody);
-    const fishTail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 6), mat(fishColors[i]));
-    fishTail.rotation.z = Math.PI / 2; fishTail.position.x = -0.16; fish.add(fishTail);
-    fish.userData = { baseY: TANK_Y + (i - 1) * 0.22, phase: i * 2.1, amp: 0.55 - i * 0.08, speed: 0.7 + i * 0.25 };
+    const fishTail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 7), fishMat);
+    fishTail.rotation.z = Math.PI / 2; fishTail.position.x = -0.17; fish.add(fishTail);
+    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 6), fishMat);
+    dorsal.position.set(0.02, 0.1, 0); dorsal.scale.z = 0.5; fish.add(dorsal);
+    [-1, 1].forEach(s => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mat(0x16202e));
+      eye.position.set(0.1, 0.02, s * 0.055); fish.add(eye);
+    });
+    fish.userData = {
+      baseY: TANK_Y - 0.03 + (i - 1.5) * 0.16,
+      phase: i * 1.7,
+      amp: 0.62 - i * 0.07,
+      speed: 0.65 + i * 0.22,
+      tail: fishTail
+    };
     aquarium.add(fish);
     aqFish.push(fish);
   }
@@ -301,28 +528,92 @@
   }
 
   // ---------- Furniture ----------
-  // Bed
+  // Bed — wooden frame with a slatted headboard and layered bedding
   const bed = new THREE.Group();
   bed.position.set(-3.8, 0, 0.5); // left side of the room
   scene.add(bed);
   const addTo = (g, mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); return mesh; };
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 3.4), M.wood)).position.y = 0.25;
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 3.1), M.bed)).position.y = 0.67;
-  const bedBlanket = addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 2.0), M.blanket));
-  bedBlanket.position.set(0, 0.9, 0.5);
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 0.2), M.woodDark)).position.set(0, 1.0, -1.6);
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.6), M.pillow)).position.set(-0.5, 0.92, -1.2);
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.6), M.pillow)).position.set(0.5, 0.92, -1.2);
 
-  // Desk — right side of the room, against the right wall
+  // Tapered legs
+  [[-1.0, -1.48], [1.0, -1.48], [-1.0, 1.48], [1.0, 1.48]].forEach(([x, z]) => {
+    const leg = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.36, 12), M.woodDark));
+    leg.position.set(x, 0.18, z);
+  });
+
+  // Side rails and footboard
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.26, 3.2), M.wood)).position.y = 0.48;
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.5, 0.12), M.wood)).position.set(0, 0.68, 1.58);
+  const footRail = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 14), M.woodDark));
+  footRail.rotation.z = Math.PI / 2; footRail.position.set(0, 0.95, 1.58);
+
+  // Mattress and the animated blanket used by the sleep action
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.34, 3.05), M.bed)).position.y = 0.71;
+  const bedBlanket = addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.07, 2.1), M.blanket));
+  bedBlanket.position.set(0, 0.9, 0.5);
+  // Folded throw across the foot of the bed
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.09, 0.62), M.throw)).position.set(0, 0.98, 1.15);
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.07, 0.4), M.throwLight)).position.set(0, 1.055, 1.25);
+
+  // Soft pillows
+  [[-0.48, 0.96], [0.48, 0.96]].forEach(([x, y]) => {
+    const pillow = addTo(bed, new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), M.pillow));
+    pillow.scale.set(0.9, 0.22, 0.6);
+    pillow.position.set(x, y, -1.12);
+  });
+
+  // Slatted headboard with turned posts and finials
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.55, 0.12), M.wood)).position.set(0, 0.9, -1.58);
+  for (let i = 0; i < 5; i++) {
+    addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.6, 0.06), M.woodDark)).position.set(-0.8 + i * 0.4, 1.5, -1.55);
+  }
+  const headRail = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.5, 14), M.woodDark));
+  headRail.rotation.z = Math.PI / 2; headRail.position.set(0, 1.8, -1.58);
+  [-1.16, 1.16].forEach(x => {
+    const post = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.85, 14), M.woodDark));
+    post.position.set(x, 0.92, -1.58);
+    const finial = addTo(bed, new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), M.wood));
+    finial.position.set(x, 1.9, -1.58);
+  });
+
+  // Desk — study desk with a drawer stack and an open shelf, right wall
   const desk = new THREE.Group();
   desk.position.set(4.4, 0, -1.0);
   desk.rotation.y = -Math.PI / 2;
   scene.add(desk);
-  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 1.1), M.wood)).position.y = 1.0;
-  [[-1, -0.45], [1, -0.45], [-1, 0.45], [1, 0.45]].forEach(([x, z]) => {
-    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), M.woodDark)).position.set(x * 0.95, 0.5, z);
+
+  // Tabletop
+  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.13, 1.1), M.wood)).position.y = 1.005;
+
+  // Drawer pedestal on one end
+  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.9), M.wood)).position.set(0.73, 0.49, 0);
+  for (let i = 0; i < 3; i++) {
+    const y = 0.25 + i * 0.28;
+    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.05), M.woodDark)).position.set(0.73, y, 0.46);
+    const knob = addTo(desk, new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), M.star));
+    knob.position.set(0.73, y, 0.5);
+  }
+
+  // Open shelf and legs on the other end
+  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.9), M.wood)).position.set(-0.74, 0.45, 0);
+  [[-1.02, -0.38], [-1.02, 0.38], [-0.46, -0.38], [-0.46, 0.38]].forEach(([x, z]) => {
+    const leg = addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 1.0, 10), M.woodDark));
+    leg.position.set(x, 0.5, z);
   });
+  // A row of books resting on the lower shelf
+  [0xff7fa8, 0x7fb4f2, 0xffd84d, 0x57b787].forEach((color, i) => {
+    const h = 0.28 - (i % 2) * 0.05;
+    const b = addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.2), mat(color)));
+    b.position.set(-0.92 + i * 0.11, 0.475 + h / 2, 0.05);
+  });
+
+  // Pencil cup
+  addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.16, 12), mat(0x7fb4f2))).position.set(0.18, 1.15, 0.32);
+  [[0.03, 0.02], [-0.03, -0.01]].forEach(([dx, dz], i) => {
+    const pencil = addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), i ? M.book2 : M.book));
+    pencil.position.set(0.18 + dx, 1.28, 0.32 + dz);
+    pencil.rotation.z = dx * 6;
+  });
+
   const lampBase = addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.1, 16), M.woodDark));
   lampBase.position.set(0.7, 1.12, -0.2);
   const lampShade = addTo(desk, new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), M.lamp));
@@ -392,15 +683,44 @@
     bar.position.set(x, 2.53, -0.05);
   });
 
-  // Chair — placed in front of the desk and turned to face it
+  // Chair — upholstered desk chair in front of the desk
   const chair = new THREE.Group();
   chair.position.set(3.45, 0, -1.0); // in front of the desk on the right side
   chair.rotation.y = Math.PI / 2;    // face the desk
   scene.add(chair);
-  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.8), M.wood)).position.y = 0.5;
-  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.1), M.wood)).position.set(0, 0.95, -0.35);
-  [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]].forEach(([x, z]) => {
-    addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), M.woodDark)).position.set(x, 0.25, z);
+
+  // Tapered wooden legs
+  [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.3], [0.32, 0.3]].forEach(([x, z]) => {
+    const leg = addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.5, 12), M.woodDark));
+    leg.position.set(x, 0.25, z);
+  });
+
+  // Seat frame with a puffy cushion
+  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.76), M.wood)).position.y = 0.47;
+  const seatCushion = addTo(chair, new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), M.chair));
+  seatCushion.scale.set(0.78, 0.13, 0.72);
+  seatCushion.position.y = 0.545;
+
+  // Curved upholstered back with wooden stiles
+  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.5, 0.1), M.chair)).position.set(0, 0.94, -0.37);
+  const backTop = addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.84, 14), M.chair));
+  backTop.rotation.z = Math.PI / 2; backTop.position.set(0, 1.19, -0.37);
+  [-0.38, 0.38].forEach(x => {
+    const stile = addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.78, 10), M.woodDark));
+    stile.position.set(x, 0.78, -0.37);
+  });
+  // Tufting buttons on the back
+  [[-0.2, 1.02], [0.2, 1.02], [0, 0.86]].forEach(([x, y]) => {
+    const btn = addTo(chair, new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.woodDark));
+    btn.position.set(x, y, -0.31);
+  });
+
+  // Armrests
+  [-0.45, 0.45].forEach(x => {
+    const post = addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.28, 10), M.woodDark));
+    post.position.set(x, 0.66, -0.05);
+    const rail = addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.62), M.wood));
+    rail.position.set(x, 0.8, -0.16);
   });
 
   // Shelf (moved to the left wall so the wardrobe can sit next to the door)
@@ -892,7 +1212,7 @@
     } else if (a === 'aquarium') {
       state.busy = 'aquarium'; state.busyTimer = 4.2;
       character.rotation.y = Math.PI; // face the aquarium on the back wall
-      say('سه ماهی کصخل دارم خیلیم دوسشون میدارم', 4200);
+      say('چهار ماهی کصخل دارم و خیلیم دوسشون میدارم', 4200);
     }
   }
 
@@ -975,7 +1295,7 @@
       // Raise the bed's own blue blanket over the body; the head stays out.
       state.blanketT = Math.min(1, state.blanketT + dt * 2);
       const bk = state.blanketT;
-      bedBlanket.position.y = 0.9 + 0.28 * bk;
+      bedBlanket.position.y = 0.9 + 0.18 * bk;
       bedBlanket.position.z = 0.5 - 0.6 * bk;
       bedBlanket.scale.y = 1 + 2 * bk;
       bedBlanket.scale.z = 1 - 0.2 * bk;
@@ -995,7 +1315,15 @@
       f.position.z = Math.cos(t * u.speed * 0.7 + u.phase) * 0.18;
       f.position.y = u.baseY + Math.sin(t * 1.4 + u.phase) * 0.08;
       f.rotation.y = Math.cos(t * u.speed + u.phase) >= 0 ? 0 : Math.PI;
-      f.children[1].rotation.y = Math.sin(t * 9 + u.phase) * 0.4;
+      u.tail.rotation.y = Math.sin(t * 9 + u.phase) * 0.45;
+    }
+    // Plants sway gently and bubbles drift up
+    aqPlants.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.3 + i * 0.9) * 0.05; });
+    for (const b of aqBubbles) {
+      const u = b.userData;
+      b.position.y += u.speed * dt;
+      b.position.x = u.baseX + Math.sin(t * 2 + u.phase) * u.sway;
+      if (b.position.y > TANK_TOP - 0.12) b.position.y = TANK_BOTTOM + 0.14;
     }
 
     // Lovebird flies and perches
@@ -1009,6 +1337,8 @@
     renderer.render(scene, camera);
   }
   animate();
+
+
 
   // ---------- Resize ----------
   window.addEventListener('resize', () => {
